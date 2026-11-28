@@ -882,50 +882,51 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
         while safety_counter < max_loops:
             safety_counter += 1
             
-            # Level 1: Basics
+            # Techniques are tried cheapest-first, in the same tiers pipeline grading uses
+            # (see grading.py), so the logged path uses the simplest technique that works.
+
+            # Tier 1 (easy): singles
             if self.find_naked_singles(): safety_counter = 0; continue
             if self.find_hidden_singles(): safety_counter = 0; continue
-            
-            # Level 2: Intersections
+
+            # Tier 2 (medium): intersections, naked/hidden pairs and triples
             if self.find_pointing_candidates(): safety_counter = 0; continue
             if self.find_box_line_reductions(): safety_counter = 0; continue
-            if self.find_naked_subsets(): safety_counter = 0; continue 
-            
-            # Level 3: Hidden Subsets & Quads
-            if self.find_hidden_subsets(): safety_counter = 0; continue 
-            if self.find_naked_quads(): safety_counter = 0; continue
-            
-            # Level 4: Master Fish & Standard Wings
+            if self.find_naked_subsets(): safety_counter = 0; continue
+            if self.find_hidden_subsets(): safety_counter = 0; continue
+
+            # Tier 3 (hard): wings, single-digit patterns, quads, simple fish, colouring
+            if self.find_bug_plus_one(): safety_counter = 0; continue
             if self.find_x_wing(): safety_counter = 0; continue
-            if self.find_swordfish(): safety_counter = 0; continue
+            if self.find_unique_rectangle_type1(): safety_counter = 0; continue
+            if self.find_xy_wing(): safety_counter = 0; continue
+            if self.find_w_wing(): safety_counter = 0; continue
             if self.find_skyscraper(): safety_counter = 0; continue
             if self.find_two_string_kite(): safety_counter = 0; continue
             if self.find_empty_rectangle(): safety_counter = 0; continue
-            if self.find_xy_wing(): safety_counter = 0; continue
-            if self.find_xyz_wing(): safety_counter = 0; continue
             if self.find_simple_colouring(): safety_counter = 0; continue
-            if self.find_sue_de_coq(): safety_counter = 0; continue
-            
-            # Level 5: Extreme Logic Systems (NEW Additions)
-            if self.find_unique_rectangle_type1(): safety_counter = 0; continue
+            if self.find_naked_quads(): safety_counter = 0; continue
+            if self.find_swordfish(): safety_counter = 0; continue
+            if self.find_xyz_wing(): safety_counter = 0; continue
+
+            # Tier 4 (expert): chains, rectangles beyond type 1, finned/large fish, ALS, AIC
+            if self.find_xy_chain(): safety_counter = 0; continue
+            if self.find_3d_medusa(): safety_counter = 0; continue
             if self.find_unique_rectangle_variants(): safety_counter = 0; continue
             if self.find_hidden_rectangle(): safety_counter = 0; continue
             if self.find_avoidable_rectangle(): safety_counter = 0; continue
             if self.find_extended_unique_rectangle(): safety_counter = 0; continue
-            if self.find_bug_plus_one(): safety_counter = 0; continue
             if self.find_bug_variants(): safety_counter = 0; continue
             if self.find_jellyfish(): safety_counter = 0; continue
-            if self.find_squirmbag(): safety_counter = 0; continue
-            if self.find_finned_x_wing(): safety_counter = 0; continue
-            if self.find_finned_fish(): safety_counter = 0; continue
-            if self.find_w_wing(): safety_counter = 0; continue
-            if self.find_xy_chain(): safety_counter = 0; continue
-            if self.find_3d_medusa(): safety_counter = 0; continue
             if self.find_als_xz(): safety_counter = 0; continue
             if self.find_aic(): safety_counter = 0; continue
+            if self.find_finned_x_wing(): safety_counter = 0; continue
+            if self.find_finned_fish(): safety_counter = 0; continue
+            if self.find_sue_de_coq(): safety_counter = 0; continue
+            if self.find_squirmbag(): safety_counter = 0; continue
             if self.find_grouped_aic(): safety_counter = 0; continue
             if self.find_als_chain(): safety_counter = 0; continue
-                
+
             break 
             
         is_solved = all(self.board[r][c] != 0 for r in range(9) for c in range(9))

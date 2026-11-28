@@ -10,6 +10,7 @@ from pathlib import Path
 from multiprocessing import Pool, Manager
 from generator import make_minimal_puzzle
 from human_solver import AdvancedHumanSolver
+from grading import grade_steps
 
 def parse_string_to_grid(puzzle_str):
     """Converts an 81-character string into a 9x9 numerical grid matrix."""
@@ -42,23 +43,9 @@ def generate_and_grade_single(_):
         if solver.board != parse_string_to_grid(s_str):
             continue
             
-        # 3. Categorize the validated puzzle by difficulty
-        # ---------------------------------------------------------------------
-        # CATEGORIZE BY NEW ADVANCED DIFFICULTIES
-        # ---------------------------------------------------------------------
-        # Level 5 Check (Extreme Advanced Systems)
-        if any(t in s for s in steps for t in ["Unique Rectangle", "BUG +1", "Jellyfish", "Squirmbag", "Finned", "W-Wing", "XY-Chain", "Medusa", "ALS-XZ", "AIC", "Sue de Coq", "Sashimi", "Hidden Rectangle", "Avoidable Rectangle", "ALS", "BUG Type", "BUG+"]):
-            difficulty_grade = "expert"
-        # Level 4 Check (Master Fish & Standard Wings)
-        elif any(t in s for s in steps for t in ["X-Wing", "Swordfish", "XY-Wing", "XYZ-Wing", "Colouring", "Skyscraper", "2-String Kite", "Empty Rectangle"]):
-            difficulty_grade = "hard"
-        # Level 2 & 3 Check (Intersections & Hidden Subsets)
-        elif any(t in s for s in steps for t in ["Pointing", "Box-Line", "Naked Pair", "Naked Triple", "Hidden", "Naked Quad"]):
-            difficulty_grade = "medium"
-        # Level 1 Check (Only Naked and Hidden Singles)
-        else:
-            difficulty_grade = "easy"
-            
+        # 3. Grade by the hardest technique on the solution path (tiers defined in grading.py)
+        difficulty_grade = grade_steps(steps)
+
         return {
             "id": str(uuid.uuid4())[:8],
             "difficulty": difficulty_grade,

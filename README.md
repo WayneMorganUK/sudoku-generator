@@ -17,19 +17,18 @@ generator.py ──► main.py ──────────► minimal_puzzles
 1. **Generate a solved grid.** `generator.py` shuffles the digits 1–9 for the first row and builds the other eight rows by shifting it (the classic `3*(r%3) + r//3` pattern). It then shuffles rows within bands, the bands, and the same for columns (via transposes), so grids come out structurally varied.
 2. **Carve out clues.** Cells are visited in random order and each is blanked. If the puzzle no longer has exactly one solution, the clue goes back. When the pass finishes, the puzzle is *minimal*.
 3. **Check uniqueness.** `solver.py` is a bitmask backtracking solver that counts solutions and stops at 2.
-4. **Grade by human logic.** `human_solver.py` (`AdvancedHumanSolver`) solves with pencil-mark logic only, never guessing, and logs each step. The techniques it tries, in priority order:
+4. **Grade by human logic.** `human_solver.py` (`AdvancedHumanSolver`) solves with pencil-mark logic only, never guessing, and logs each step. It tries techniques cheapest-first, tier by tier, so the logged path uses the simplest technique that works. Each tier is also a difficulty grade (see step 5):
 
-   | Level | Techniques |
-   |---|---|
-   | 1 | Naked Singles, Hidden Singles |
-   | 2 | Pointing Pairs/Triples, Box-Line Reduction, Naked Pairs/Triples |
-   | 3 | Hidden Subsets, Naked Quads |
-   | 4 | X-Wing, Swordfish, Skyscraper, 2-String Kite, Empty Rectangle, XY-Wing, XYZ-Wing, Simple Colouring, Sue de Coq |
-   | 5 | Unique Rectangle (types 1, 2, 2B, 3, 4, 5, 6), Hidden Rectangle, Avoidable Rectangle, BUG+1, Jellyfish, Squirmbag, Finned X-Wing, Finned/Sashimi Swordfish and Jellyfish, W-Wing, XY-Chain, 3D Medusa, ALS-XZ, AIC (alternating inference chains up to 11 links), BUG types 2-4, Extended Unique Rectangle (6 and 8 cell loops), Grouped AIC (group nodes, also covers X-Cycle loops), ALS-XY-Wing and ALS Chains (up to 4 sets) |
+   | Tier | Grade | Techniques |
+   |---|---|---|
+   | 1 | easy | Naked Singles, Hidden Singles |
+   | 2 | medium | Pointing Pairs/Triples, Box-Line Reduction, Naked and Hidden Pairs/Triples |
+   | 3 | hard | BUG+1, X-Wing, Unique Rectangle type 1, XY-Wing, W-Wing, Skyscraper, 2-String Kite, Empty Rectangle, Simple Colouring, Naked and Hidden Quads, Swordfish, XYZ-Wing |
+   | 4 | expert | XY-Chain, 3D Medusa, Unique Rectangle types 2-6, Hidden Rectangle, Avoidable Rectangle, Extended Unique Rectangle (6 and 8 cell loops), BUG types 2-4, Jellyfish, ALS-XZ, AIC (alternating inference chains up to 11 links), Finned X-Wing, Finned/Sashimi Swordfish and Jellyfish, Sue de Coq, Squirmbag, Grouped AIC (group nodes, also covers X-Cycle loops), ALS-XY-Wing and ALS Chains (up to 4 sets) |
 
    The Unique Rectangle family, Hidden Rectangle, Avoidable Rectangle, Extended Unique Rectangle and the BUG techniques rely on every puzzle having exactly one solution, which the generator guarantees.
 
-5. **Assign difficulty.** `pipeline.py` labels each puzzle by the *hardest* technique group that appears in its solution path: `easy` → `medium` → `hard` → `expert`. Puzzles the solver can't finish without guessing are discarded and regenerated.
+5. **Assign difficulty.** `grading.py` labels each puzzle by the *hardest* technique on its solution path, using the explicit technique-to-tier table in that file (a technique that isn't listed counts as expert). The tiers follow SudokuWiki's strategy groups: easy = singles; medium = its pairs/pointing/triples group; hard = its "Tough" group plus Skyscraper, 2-String Kite and Empty Rectangle; expert = its "Diabolical" and "Extreme" groups. Puzzles the solver can't finish without guessing are discarded and regenerated.
 
 ## Files
 
@@ -44,6 +43,7 @@ generator.py ──► main.py ──────────► minimal_puzzles
 | `test_techniques.py` | Soundness test: checks that no technique ever removes a true solution digit |
 | `main.py` | Quick multi-core generation, difficulty by clue count only → `minimal_puzzles.json` |
 | `process_puzzles.py` | Grades `minimal_puzzles.json` → `human_solved_puzzles.json` (adds `diabolical` for unsolved) |
+| `grading.py` | `grade_steps()`: the technique-to-tier table that decides easy / medium / hard / expert |
 | `pipeline.py` | **Main production script.** Generate, grade and filter in parallel → `puzzles_database.json` |
 | `run.cmd` | Launcher: checks/creates the venv, then runs `pipeline.py` |
 | `make_sql.py` | Converts `puzzles_database.json` → `seed_puzzles.sql` |
@@ -52,7 +52,7 @@ generator.py ──► main.py ──────────► minimal_puzzles
 
 | File | Contents |
 |---|---|
-| `puzzles_100.json`, `puzzles_100.sql` | The 100 puzzles currently live in the D1 `puzzles` table (5 easy / 70 medium / 7 hard / 18 expert), generated 2026-11-28. The `.sql` was built without `--append`, so it drops and rebuilds the table |
+| `puzzles_100.json`, `puzzles_100.sql` | The 100 puzzles currently live in the D1 `puzzles` table (59 easy / 16 medium / 11 hard / 14 expert), generated 2026-11-28 and regraded with `grading.py`. The `.sql` was built without `--append`, so it drops and rebuilds the table |
 | `d1_backup_2026-11-28.sql` | Export of the live table taken just before it was replaced (5,020 puzzles). Restore with `wrangler d1 execute sudoku_db --remote --file=d1_backup_2026-11-28.sql` |
 | `seed_puzzles.sql` | An older 5,000-puzzle set (155 easy / 3,677 medium / 422 hard / 746 expert); its source JSON no longer exists. 618 of these puzzles used the since-fixed Finned X-Wing / W-Wing |
 | `human_solved_puzzles_00001.json` | Sample puzzles read by `test_techniques.py`; keep it |
@@ -121,9 +121,10 @@ Every technique is checked against each puzzle's known solution, both during a n
 
 ## Known limitations
 
+- **Grades only roughly match SudokuWiki's.** For the 18 puzzles first graded expert, 15 now land in the matching SudokuWiki group (Tough → hard, Diabolical/Extreme → expert). The rest differ because the technique sets differ: SudokuWiki has Chute Remote Pairs, Rectangle Elimination, Aligned Pair Exclusion, WXYZ-Wing and Forcing Nets, which this solver lacks, and this solver has Skyscraper, Kites, ALS and AIC. Singles-only puzzles are graded easy, as in SudokuWiki; an earlier substring-matching grader mislabelled any puzzle containing a Hidden Single as medium.
 - **Difficulty is only as good as the solver's technique list.** `main.py` grades by clue count alone, which correlates poorly with difficulty. Use `pipeline.py` for anything you ship. `process_puzzles.py` uses a different, coarser scheme, so its labels aren't comparable with `pipeline.py`.
 - **Older data predates the fixes.** `seed_puzzles.sql` (and the 5,020-puzzle backup, which came from it) was graded before `Finned X-Wing` and `W-Wing` were fixed (they sometimes removed a true digit), so the step logs and difficulty of the 618 puzzles that used them are unreliable. The live set (`puzzles_100`) was generated after the fixes. All sets come from the same single-pattern grid generator and are structurally similar.
-- **Small live set.** Only 100 puzzles are live, with just 5 easy and 7 hard, so those tiers repeat quickly. Generate more and add them with `--append` (the pipeline's database prompt does this).
+- **Small live set.** Only 100 puzzles are live, with just 11 hard and 16 medium, so those tiers repeat quickly. Generate more and add them with `--append` (the pipeline's database prompt does this).
 - **Default output overwrites.** `pipeline.py` writes `puzzles_database.json` unless you pass `--out`.
 - **Stale venv.** `venv/pyvenv.cfg` points to `_PROJECTS\sudoku-generator` (the folder was moved), so `activate` won't work. `run.cmd` still works because it calls the venv's `python.exe` directly. Recreate it with `python -m venv --clear venv` when convenient.
 - **Solver-only tests.** `test_techniques.py` covers the human solver. The generator, SQL export and database update have no automated tests.
