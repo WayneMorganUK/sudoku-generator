@@ -100,25 +100,27 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                     if len(rows) == 1:
                         # FIX: Extract the structural row integer out of the set
                         target_r = list(rows)[0]
-                        eliminated = False
+                        eliminated_cells = []
                         for c in range(9):
                             if (target_r, c) not in matching_cells and num in self.candidates[target_r][c]:
                                 self.candidates[target_r][c].remove(num)
-                                eliminated = True
-                        if eliminated:
-                            self.log_steps.append(f"Pointing Line: Removed candidate {num} from Row {target_r+1} outside Box {box_idx+1}")
+                                eliminated_cells.append(self.get_cell_ref(target_r, c))
+                        if eliminated_cells:
+                            pointers = ', '.join(self.get_cell_ref(r, c) for r, c in matching_cells)
+                            self.log_steps.append(f"Pointing Line: In Box {box_idx+1}, candidate {num} is confined to Row {target_r+1} ({pointers}). Removed {num} from cells: {', '.join(eliminated_cells)}")
                             return True
                             
                     if len(cols) == 1:
                         # FIX: Extract the structural column integer out of the set
                         target_c = list(cols)[0]
-                        eliminated = False
+                        eliminated_cells = []
                         for r in range(9):
                             if (r, target_c) not in matching_cells and num in self.candidates[r][target_c]:
                                 self.candidates[r][target_c].remove(num)
-                                eliminated = True
-                        if eliminated:
-                            self.log_steps.append(f"Pointing Line: Removed candidate {num} from Col {target_c+1} outside Box {box_idx+1}")
+                                eliminated_cells.append(self.get_cell_ref(r, target_c))
+                        if eliminated_cells:
+                            pointers = ', '.join(self.get_cell_ref(r, c) for r, c in matching_cells)
+                            self.log_steps.append(f"Pointing Line: In Box {box_idx+1}, candidate {num} is confined to Col {target_c+1} ({pointers}). Removed {num} from cells: {', '.join(eliminated_cells)}")
                             return True
         return False
 
@@ -133,13 +135,13 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                     boxes = {(cell_r // 3) * 3 + (cell_c // 3) for cell_r, cell_c in matching_cells}
                     if len(boxes) == 1:
                         box_idx = list(boxes)[0]
-                        eliminated = False
+                        eliminated_cells = []
                         for br, bc in self.get_box_cells(box_idx):
                             if br != r and num in self.candidates[br][bc]:
                                 self.candidates[br][bc].remove(num)
-                                eliminated = True
-                        if eliminated:
-                            self.log_steps.append(f"Box-Line Reduction: Removed candidate {num} from Box {box_idx+1} outside Row {r+1}")
+                                eliminated_cells.append(self.get_cell_ref(br, bc))
+                        if eliminated_cells:
+                            self.log_steps.append(f"Box-Line Reduction: In Row {r+1}, candidate {num} is confined to Box {box_idx+1}. Removed {num} from cells: {', '.join(eliminated_cells)}")
                             return True
             for c in range(9):
                 matching_cells = [(r, c) for r in range(9) if num in self.candidates[r][c]]
@@ -147,13 +149,13 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                     boxes = {(cell_r // 3) * 3 + (cell_c // 3) for cell_r, cell_c in matching_cells}
                     if len(boxes) == 1:
                         box_idx = list(boxes)[0]
-                        eliminated = False
+                        eliminated_cells = []
                         for br, bc in self.get_box_cells(box_idx):
                             if bc != c and num in self.candidates[br][bc]:
                                 self.candidates[br][bc].remove(num)
-                                eliminated = True
-                        if eliminated:
-                            self.log_steps.append(f"Box-Line Reduction: Removed candidate {num} from Box {box_idx+1} outside Col {c+1}")
+                                eliminated_cells.append(self.get_cell_ref(br, bc))
+                        if eliminated_cells:
+                            self.log_steps.append(f"Box-Line Reduction: In Col {c+1}, candidate {num} is confined to Box {box_idx+1}. Removed {num} from cells: {', '.join(eliminated_cells)}")
                             return True
         return False
 
@@ -169,16 +171,18 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                 for combo in combinations(empty_cells, size):
                     union_candidates = set().union(*(self.candidates[r][c] for r, c in combo))
                     if len(union_candidates) == size:
-                        eliminated = False
+                        eliminated_cells = []
                         for r, c in empty_cells:
                             if (r, c) not in combo:
-                                for num in union_candidates:
-                                    if num in self.candidates[r][c]:
-                                        self.candidates[r][c].remove(num)
-                                        eliminated = True
-                        if eliminated:
+                                removed = [num for num in sorted(union_candidates) if num in self.candidates[r][c]]
+                                for num in removed:
+                                    self.candidates[r][c].remove(num)
+                                if removed:
+                                    eliminated_cells.append(f"{self.get_cell_ref(r, c)} (-{''.join(map(str, removed))})")
+                        if eliminated_cells:
                             subset_type = "Pair" if size == 2 else "Triple"
-                            self.log_steps.append(f"Naked {subset_type}: Locked {list(union_candidates)} inside {unit_name}")
+                            combo_refs = ', '.join(self.get_cell_ref(r, c) for r, c in combo)
+                            self.log_steps.append(f"Naked {subset_type}: {sorted(union_candidates)} locked in [{combo_refs}] inside {unit_name}. Pruned from cells: {', '.join(eliminated_cells)}")
                             return True
             return False
 
@@ -353,7 +357,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                         w1r, w1c = w1
                         w2r, w2c = w2
                         
-                        eliminated = False
+                        eliminated_cells = []
                         # Find cells that see BOTH wing 1 and wing 2
                         for r in range(9):
                             for c in range(9):
@@ -362,9 +366,12 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                                     sees_w2 = (r == w2r or c == w2c or (r//3 == w2r//3 and c//3 == w2c//3))
                                     if sees_w1 and sees_w2 and z in self.candidates[r][c]:
                                         self.candidates[r][c].remove(z)
-                                        eliminated = True
-                        if eliminated:
-                            self.log_steps.append(f"XY-Wing: Pivot at {self.get_cell_ref(pr, pc)} eliminated candidate {z}")
+                                        eliminated_cells.append(self.get_cell_ref(r, c))
+                        if eliminated_cells:
+                            self.log_steps.append(
+                                f"XY-Wing: Pivot at {self.get_cell_ref(pr, pc)} {sorted(p_candidates)} with wings "
+                                f"{self.get_cell_ref(w1r, w1c)} and {self.get_cell_ref(w2r, w2c)}. "
+                                f"Eliminated candidate {z} from cells: {', '.join(eliminated_cells)}")
                             return True
         return False
 
@@ -397,7 +404,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                 
                 if len(intersect_candidates) == 1:
                     z = list(intersect_candidates)[0] # The target common 'Z' value
-                    eliminated = False
+                    eliminated_cells = []
                     for r in range(9):
                         for c in range(9):
                             if (r, c) not in [pivot, w1, w2] and self.board[r][c] == 0:
@@ -407,9 +414,12 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                                 sees_w2 = (r == w2r or c == w2c or (r//3 == w2r//3 and c//3 == w2c//3))
                                 if sees_p and sees_w1 and sees_w2 and z in self.candidates[r][c]:
                                     self.candidates[r][c].remove(z)
-                                    eliminated = True
-                    if eliminated:
-                        self.log_steps.append(f"XYZ-Wing: Eliminated candidate {z} via pivot {self.get_cell_ref(pr, pc)}")
+                                    eliminated_cells.append(self.get_cell_ref(r, c))
+                    if eliminated_cells:
+                        self.log_steps.append(
+                            f"XYZ-Wing: Pivot at {self.get_cell_ref(pr, pc)} {sorted(p_cand)} with wings "
+                            f"{self.get_cell_ref(w1r, w1c)} and {self.get_cell_ref(w2r, w2c)}. "
+                            f"Eliminated candidate {z} from cells: {', '.join(eliminated_cells)}")
                         return True
         return False
 
@@ -461,13 +471,13 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                         # Do they see each other?
                         if n1[0] == n2[0] or n1[1] == n2[1] or (n1[0]//3 == n2[0]//3 and n1[1]//3 == n2[1]//3):
                             bad_color = colors[n1]
-                            eliminated = False
+                            eliminated_cells = []
                             for target in component:
                                 if colors[target] == bad_color:
                                     self.candidates[target[0]][target[1]].remove(num)
-                                    eliminated = True
-                            if eliminated:
-                                self.log_steps.append(f"Colouring Contradiction: Erased candidate {num} from chain group")
+                                    eliminated_cells.append(self.get_cell_ref(*target))
+                            if eliminated_cells:
+                                self.log_steps.append(f"Colouring Contradiction: {self.get_cell_ref(*n1)} and {self.get_cell_ref(*n2)} share a colour and see each other, so that colour is false. Erased candidate {num} from cells: {', '.join(eliminated_cells)}")
                                 return True
                                 
                 # Test Rule B: Uncolored cells seeing both alternating colors
@@ -579,15 +589,16 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                 union_cols = row_map[r1] | row_map[r2] | row_map[r3] | row_map[r4]
                 if len(union_cols) == 4: # Locked inside exactly 4 columns!
                     c_list = list(union_cols)
-                    eliminated = False
+                    eliminated_cells = []
                     for r in range(9):
                         if r not in [r1, r2, r3, r4]:
-                            for c in c_list:
+                            for c in sorted(c_list):
                                 if num in self.candidates[r][c]:
                                     self.candidates[r][c].remove(num)
-                                    eliminated = True
-                    if eliminated:
-                        self.log_steps.append(f"Jellyfish: Eliminated candidate {num} via Rows ({r1+1},{r2+1},{r3+1},{r4+1})")
+                                    eliminated_cells.append(self.get_cell_ref(r, c))
+                    if eliminated_cells:
+                        cols_txt = ','.join(str(c+1) for c in sorted(c_list))
+                        self.log_steps.append(f"Jellyfish: Candidate {num} in Rows ({r1+1},{r2+1},{r3+1},{r4+1}) is locked to Cols ({cols_txt}). Eliminated {num} from cells: {', '.join(eliminated_cells)}")
                         return True
         return False
 
@@ -609,15 +620,17 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                 union_cols = set().union(*(row_map[r] for r in r_combo))
                 if len(union_cols) == 5: # Locked inside exactly 5 columns!
                     c_list = list(union_cols)
-                    eliminated = False
+                    eliminated_cells = []
                     for r in range(9):
                         if r not in r_combo:
-                            for c in c_list:
+                            for c in sorted(c_list):
                                 if num in self.candidates[r][c]:
                                     self.candidates[r][c].remove(num)
-                                    eliminated = True
-                    if eliminated:
-                        self.log_steps.append(f"Squirmbag: Cleared candidate {num} using 5-line intersection")
+                                    eliminated_cells.append(self.get_cell_ref(r, c))
+                    if eliminated_cells:
+                        rows_txt = ','.join(str(r+1) for r in r_combo)
+                        cols_txt = ','.join(str(c+1) for c in sorted(c_list))
+                        self.log_steps.append(f"Squirmbag: Candidate {num} in Rows ({rows_txt}) is locked to Cols ({cols_txt}). Cleared {num} from cells: {', '.join(eliminated_cells)}")
                         return True
         return False
 
