@@ -264,64 +264,62 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
     # -------------------------------------------------------------------------
     # STRATEGY 8: X-Wing
     # -------------------------------------------------------------------------
-    def find_x_wing(self):
-        """Finds X-Wings and highlights every specific target coordinate cleared."""
+    def _basic_fish(self, size, label):
+        """Basic fish (X-Wing=2, Swordfish=3, Jellyfish=4, Squirmbag=5) in both orientations.
+
+        `size` base lines (rows, or columns) where the digit is confined to the same `size`
+        cover lines (columns, or rows). The digit can then be removed from every other cell of
+        those cover lines."""
         for num in range(1, 10):
-            row_map = {}
-            for r in range(9):
-                cols = [c for c in range(9) if num in self.candidates[r][c]]
-                if len(cols) == 2:
-                    row_map[r] = tuple(cols)
-                    
-            for r1, r2 in combinations(row_map.keys(), 2):
-                if row_map[r1] == row_map[r2]:
-                    c1, c2 = row_map[r1]
+            for by_rows in (True, False):
+                def has(a, b):
+                    return num in (self.candidates[a][b] if by_rows else self.candidates[b][a])
+
+                def real(a, b):
+                    return (a, b) if by_rows else (b, a)
+
+                line_map = {}
+                for a in range(9):
+                    spots = [b for b in range(9) if has(a, b)]
+                    if 2 <= len(spots) <= size:
+                        line_map[a] = set(spots)
+                if len(line_map) < size:
+                    continue
+
+                for base in combinations(line_map, size):
+                    cover = set().union(*(line_map[a] for a in base))
+                    if len(cover) != size:
+                        continue
                     eliminated_cells = []
-                    for r in range(9):
-                        if r != r1 and r != r2:
-                            if num in self.candidates[r][c1]: 
-                                self.candidates[r][c1].remove(num)
-                                eliminated_cells.append(self.get_cell_ref(r, c1))
-                            if num in self.candidates[r][c2]: 
-                                self.candidates[r][c2].remove(num)
-                                eliminated_cells.append(self.get_cell_ref(r, c2))
+                    for a in range(9):
+                        if a in base:
+                            continue
+                        for b in sorted(cover):
+                            if has(a, b):
+                                r, c = real(a, b)
+                                self.candidates[r][c].remove(num)
+                                eliminated_cells.append(self.get_cell_ref(r, c))
                     if eliminated_cells:
-                        # E.g., "X-Wing: Locked candidate 4 corners at Row 2 & 7. Cleared 4 from cells: C1 (3,1), J1 (9,1)"
-                        self.log_steps.append(f"X-Wing: Locked candidate {num} corners at Rows {r1+1} & {r2+1}. Cleared {num} from cells: {', '.join(eliminated_cells)}")
+                        base_name, cover_name = ("Rows", "Cols") if by_rows else ("Cols", "Rows")
+                        base_txt = ",".join(str(a + 1) for a in base)
+                        cover_txt = ",".join(str(b + 1) for b in sorted(cover))
+                        self.log_steps.append(
+                            f"{label}: Candidate {num} in {base_name} ({base_txt}) is locked to {cover_name} "
+                            f"({cover_txt}). Eliminated {num} from cells: {', '.join(eliminated_cells)}"
+                        )
                         return True
         return False
 
+    def find_x_wing(self):
+        """X-Wing (rows or columns)."""
+        return self._basic_fish(2, "X-Wing")
 
     # -------------------------------------------------------------------------
     # STRATEGY 9: Swordfish
     # -------------------------------------------------------------------------
     def find_swordfish(self):
-        """Finds Swordfish patterns and prints the full impacted destination list."""
-        for num in range(1, 10):
-            row_map = {}
-            for r in range(9):
-                cols = [c for c in range(9) if num in self.candidates[r][c]]
-                if 2 <= len(cols) <= 3:
-                    row_map[r] = set(cols)
-                    
-            if len(row_map) < 3: continue
-            
-            for r1, r2, r3 in combinations(row_map.keys(), 3):
-                union_cols = row_map[r1] | row_map[r2] | row_map[r3]
-                if len(union_cols) == 3:
-                    c_list = list(union_cols)
-                    eliminated_cells = []
-                    for r in range(9):
-                        if r not in [r1, r2, r3]:
-                            for c in c_list:
-                                if num in self.candidates[r][c]:
-                                    self.candidates[r][c].remove(num)
-                                    eliminated_cells.append(self.get_cell_ref(r, c))
-                    if eliminated_cells:
-                        # E.g., "Swordfish: 3-line grid lock for 6 across Rows (2, 5, 8). Pruned 6 from cells: B3 (2,3), E3 (5,3)"
-                        self.log_steps.append(f"Swordfish: 3-line grid lock for {num} across Rows ({r1+1}, {r2+1}, {r3+1}). Pruned {num} from cells: {', '.join(eliminated_cells)}")
-                        return True
-        return False
+        """Swordfish (rows or columns)."""
+        return self._basic_fish(3, "Swordfish")
 
     # -------------------------------------------------------------------------
     # STRATEGY 10: XY-Wing
@@ -574,65 +572,15 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
     # STRATEGY 15: Jellyfish (4x4 fish pattern)
     # -------------------------------------------------------------------------
     def find_jellyfish(self):
-        """Finds Jellyfish configurations (4x4 matrix structure lines)."""
-        for num in range(1, 10):
-            row_map = {}
-            for r in range(9):
-                cols = [c for c in range(9) if num in self.candidates[r][c]]
-                if 2 <= len(cols) <= 4:
-                    row_map[r] = set(cols)
-                    
-            if len(row_map) < 4: continue
-            
-            # Look at all combinations of 4 rows
-            for r1, r2, r3, r4 in combinations(row_map.keys(), 4):
-                union_cols = row_map[r1] | row_map[r2] | row_map[r3] | row_map[r4]
-                if len(union_cols) == 4: # Locked inside exactly 4 columns!
-                    c_list = list(union_cols)
-                    eliminated_cells = []
-                    for r in range(9):
-                        if r not in [r1, r2, r3, r4]:
-                            for c in sorted(c_list):
-                                if num in self.candidates[r][c]:
-                                    self.candidates[r][c].remove(num)
-                                    eliminated_cells.append(self.get_cell_ref(r, c))
-                    if eliminated_cells:
-                        cols_txt = ','.join(str(c+1) for c in sorted(c_list))
-                        self.log_steps.append(f"Jellyfish: Candidate {num} in Rows ({r1+1},{r2+1},{r3+1},{r4+1}) is locked to Cols ({cols_txt}). Eliminated {num} from cells: {', '.join(eliminated_cells)}")
-                        return True
-        return False
+        """Jellyfish (rows or columns)."""
+        return self._basic_fish(4, "Jellyfish")
 
     # -------------------------------------------------------------------------
     # STRATEGY 16 Squirmbag (5x5 fish pattern)
     # -------------------------------------------------------------------------
     def find_squirmbag(self):
-        """Finds Squirmbag configurations (5x5 matrix structure lines)."""
-        for num in range(1, 10):
-            row_map = {}
-            for r in range(9):
-                cols = [c for c in range(9) if num in self.candidates[r][c]]
-                if 2 <= len(cols) <= 5:
-                    row_map[r] = set(cols)
-                    
-            if len(row_map) < 5: continue
-            
-            for r_combo in combinations(row_map.keys(), 5):
-                union_cols = set().union(*(row_map[r] for r in r_combo))
-                if len(union_cols) == 5: # Locked inside exactly 5 columns!
-                    c_list = list(union_cols)
-                    eliminated_cells = []
-                    for r in range(9):
-                        if r not in r_combo:
-                            for c in sorted(c_list):
-                                if num in self.candidates[r][c]:
-                                    self.candidates[r][c].remove(num)
-                                    eliminated_cells.append(self.get_cell_ref(r, c))
-                    if eliminated_cells:
-                        rows_txt = ','.join(str(r+1) for r in r_combo)
-                        cols_txt = ','.join(str(c+1) for c in sorted(c_list))
-                        self.log_steps.append(f"Squirmbag: Candidate {num} in Rows ({rows_txt}) is locked to Cols ({cols_txt}). Cleared {num} from cells: {', '.join(eliminated_cells)}")
-                        return True
-        return False
+        """Squirmbag (rows or columns)."""
+        return self._basic_fish(5, "Squirmbag")
 
     # -------------------------------------------------------------------------
     # STRATEGY 17: Finned Fish (Finned X-Wing)
@@ -898,8 +846,10 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
             # Tier 3 (hard): wings, single-digit patterns, quads, simple fish, colouring
             if self.find_bug_plus_one(): safety_counter = 0; continue
             if self.find_x_wing(): safety_counter = 0; continue
+            if self.find_chute_remote_pair(): safety_counter = 0; continue
             if self.find_unique_rectangle_type1(): safety_counter = 0; continue
             if self.find_xy_wing(): safety_counter = 0; continue
+            if self.find_rectangle_elimination(): safety_counter = 0; continue
             if self.find_w_wing(): safety_counter = 0; continue
             if self.find_skyscraper(): safety_counter = 0; continue
             if self.find_two_string_kite(): safety_counter = 0; continue

@@ -5,7 +5,7 @@ Tiers follow SudokuWiki's strategy groups (https://www.sudokuwiki.org/sudoku.htm
 
     easy    singles only                                    (SudokuWiki 1)
     medium  pointing/box-line, naked & hidden pairs/triples (SudokuWiki 2-5)
-    hard    SudokuWiki "Tough": X-Wing, Swordfish, Y-Wing (XY-Wing), XYZ-Wing, W-Wing,
+    hard    SudokuWiki "Tough": X-Wing, Swordfish, Y-Wing (XY-Wing), XYZ-Wing, W-Wing, Chute Remote Pairs, Rectangle Elimination,
             Simple Colouring, Unique Rectangle 1, BUG+1, quads; plus the single-digit
             patterns Skyscraper, 2-String Kite and Empty Rectangle
     expert  everything beyond that: SudokuWiki "Diabolical" and "Extreme" (XY-Chain, 3D Medusa,
@@ -40,6 +40,8 @@ TECHNIQUE_TIER = {
     "XY-Wing": "hard",
     "XYZ-Wing": "hard",
     "W-Wing": "hard",
+    "Chute Remote Pair": "hard",
+    "Rectangle Elimination": "hard",
     "Colouring Contradiction": "hard",
     "Colouring Intersight": "hard",
     "Unique Rectangle (Type 1)": "hard",

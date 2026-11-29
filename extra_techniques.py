@@ -5,6 +5,8 @@ Additional human-solving techniques, mixed into AdvancedHumanSolver:
     * Skyscraper
     * 2-String Kite
     * Empty Rectangle
+    * Chute Remote Pairs
+    * Rectangle Elimination
     * AIC (Alternating Inference Chains)
 
 Every technique only ever removes candidates that are logically impossible, and
@@ -183,6 +185,130 @@ class ExtraTechniquesMixin:
                                         f"Cleared {num} from cells: {_short(tr, tc)}"
                                     )
                                     return True
+        return False
+
+    # -------------------------------------------------------------------------
+    # Chute Remote Pairs
+    # -------------------------------------------------------------------------
+    def find_chute_remote_pair(self):
+        """Two bivalue cells with the same pair {x, y} in different boxes of one chute (a band or
+        a stack) that cannot see each other. Call the third box of the chute the 'unused' box and
+        its three cells in the one line the two pair cells don't use the 'yellow' cells.
+
+        If x appears nowhere in the yellow cells (neither placed nor as a candidate), the pair
+        cells can't both be x (the unused box would have nowhere left for x), so one is x and
+        one is y, or both are y. Either way a cell seeing both pair cells can't be y: it would
+        force both to x. The same argument with y absent clears x."""
+        for horizontal in (True, False):
+            def cand(a, b):
+                return self.candidates[a][b] if horizontal else self.candidates[b][a]
+
+            def placed(a, b):
+                return self.board[a][b] if horizontal else self.board[b][a]
+
+            def real(a, b):
+                return (a, b) if horizontal else (b, a)
+
+            for band in range(3):
+                rows = range(band * 3, band * 3 + 3)
+                bivalue = {}
+                for a in rows:
+                    for b in range(9):
+                        if placed(a, b) == 0 and len(cand(a, b)) == 2:
+                            bivalue.setdefault(frozenset(cand(a, b)), []).append((a, b))
+
+                for pair, cells in bivalue.items():
+                    for (a1, b1), (a2, b2) in combinations(cells, 2):
+                        s1, s2 = b1 // 3, b2 // 3
+                        if s1 == s2 or a1 == a2:
+                            continue  # same box, or they would see each other
+                        unused = 3 - s1 - s2
+                        third_row = band * 3 + (3 - (a1 - band * 3) - (a2 - band * 3))
+                        yellow = [(third_row, unused * 3 + k) for k in range(3)]
+
+                        def absent(d):
+                            return all(placed(a, b) != d and d not in cand(a, b) for a, b in yellow)
+
+                        g1, g2 = real(a1, b1), real(a2, b2)
+                        common = (PEERS[g1] & PEERS[g2]) - {g1, g2}
+                        removed = []
+                        absent_digits = []
+                        for x in sorted(pair):
+                            if not absent(x):
+                                continue
+                            absent_digits.append(x)
+                            y = next(iter(pair - {x}))
+                            for r, c in sorted(common):
+                                if y in self.candidates[r][c]:
+                                    removed.append((r, c, y))
+                        if not removed:
+                            continue
+                        for r, c, y in removed:
+                            self.candidates[r][c].discard(y)
+                        digits = "/".join(str(d) for d in sorted(pair))
+                        cleared = ", ".join(f"{y} from {_short(r, c)}" for r, c, y in removed)
+                        yellow_txt = ",".join(_short(*real(a, b)) for a, b in yellow)
+                        self.log_steps.append(
+                            f"Chute Remote Pair: {{{digits}}} in {_short(*g1)} and {_short(*g2)}. "
+                            f"{'/'.join(str(d) for d in absent_digits)} cannot be set in the unused "
+                            f"box's cells {{{yellow_txt}}}. Cleared {cleared}"
+                        )
+                        return True
+        return False
+
+    # -------------------------------------------------------------------------
+    # Rectangle Elimination
+    # -------------------------------------------------------------------------
+    def find_rectangle_elimination(self):
+        """A digit with a strong link along a row (column) between a hinge H and a wing W1, and a
+        second candidate W2 in the hinge's column (row). The fourth corner X of the rectangle
+        H-W1-W2-X lies in a box of its own. If every candidate for the digit in that box sits in
+        X's row or column, then W2 being true would make H false, so W1 true, and between them
+        W1 and W2 clear that whole box. So W2 cannot be the digit."""
+        for num in range(1, 10):
+            for by_rows in (True, False):
+                def has(a, b):
+                    return num in (self.candidates[a][b] if by_rows else self.candidates[b][a])
+
+                def placed(a, b):
+                    return (self.board[a][b] if by_rows else self.board[b][a]) == num
+
+                def real(a, b):
+                    return (a, b) if by_rows else (b, a)
+
+                for hr in range(9):
+                    row_pos = [c for c in range(9) if has(hr, c)]
+                    if len(row_pos) != 2:
+                        continue  # no strong link along this line
+                    for hc, c1 in (row_pos, row_pos[::-1]):
+                        eliminated = []
+                        for r2 in range(9):
+                            if r2 == hr or not has(r2, hc):
+                                continue
+                            box = (r2 // 3, c1 // 3)  # box holding the fourth corner (r2, c1)
+                            if box in {(hr // 3, hc // 3), (hr // 3, c1 // 3), (r2 // 3, hc // 3)}:
+                                continue  # must be a box separate from the other three corners
+                            cells = [(a, b) for a in range(box[0] * 3, box[0] * 3 + 3)
+                                     for b in range(box[1] * 3, box[1] * 3 + 3)]
+                            if any(placed(a, b) for a, b in cells):
+                                continue
+                            spots = [(a, b) for a, b in cells if has(a, b)]
+                            if spots and all(a == r2 or b == c1 for a, b in spots):
+                                eliminated.append((r2, box[0] * 3 + box[1] + 1))
+                        if eliminated:
+                            for r2, _ in eliminated:
+                                tr, tc = real(r2, hc)
+                                self.candidates[tr][tc].discard(num)
+                            line = "Row" if by_rows else "Col"
+                            targets = ", ".join(
+                                f"{_short(*real(r2, hc))} (empties Box {bx})" for r2, bx in eliminated
+                            )
+                            self.log_steps.append(
+                                f"Rectangle Elimination: digit {num}, hinge {_short(*real(hr, hc))} strongly "
+                                f"linked in {line} {hr + 1} to {_short(*real(hr, c1))}. Cleared {num} from "
+                                f"cells: {targets}"
+                            )
+                            return True
         return False
 
     # -------------------------------------------------------------------------

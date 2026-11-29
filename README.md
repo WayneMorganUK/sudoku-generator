@@ -23,7 +23,7 @@ generator.py ──► main.py ──────────► minimal_puzzles
    |---|---|---|
    | 1 | easy | Naked Singles, Hidden Singles |
    | 2 | medium | Pointing Pairs/Triples, Box-Line Reduction, Naked and Hidden Pairs/Triples |
-   | 3 | hard | BUG+1, X-Wing, Unique Rectangle type 1, XY-Wing, W-Wing, Skyscraper, 2-String Kite, Empty Rectangle, Simple Colouring, Naked and Hidden Quads, Swordfish, XYZ-Wing |
+   | 3 | hard | BUG+1, X-Wing, Chute Remote Pairs, Unique Rectangle type 1, XY-Wing, Rectangle Elimination, W-Wing, Skyscraper, 2-String Kite, Empty Rectangle, Simple Colouring, Naked and Hidden Quads, Swordfish, XYZ-Wing |
    | 4 | expert | XY-Chain, 3D Medusa, Unique Rectangle types 2-6, Hidden Rectangle, Avoidable Rectangle, Extended Unique Rectangle (6 and 8 cell loops), BUG types 2-4, Jellyfish, ALS-XZ, AIC (alternating inference chains up to 11 links), Finned X-Wing, Finned/Sashimi Swordfish and Jellyfish, Sue de Coq, Squirmbag, Grouped AIC (group nodes, also covers X-Cycle loops), ALS-XY-Wing and ALS Chains (up to 4 sets) |
 
    The Unique Rectangle family, Hidden Rectangle, Avoidable Rectangle, Extended Unique Rectangle and the BUG techniques rely on every puzzle having exactly one solution, which the generator guarantees.
