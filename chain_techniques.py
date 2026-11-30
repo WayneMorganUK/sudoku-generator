@@ -92,7 +92,7 @@ class ChainTechniquesMixin:
                 out = []
                 if len(cells) == 1:
                     (cell,) = cells
-                    out += [(d2, cells) for d2 in cand[cell[0]][cell[1]] if d2 != d and (d2, cells) in strong]
+                    out += [(d2, cells) for d2 in sorted(cand[cell[0]][cell[1]]) if d2 != d and (d2, cells) in strong]
                 for other in by_digit[d]:
                     ocells = other[1]
                     if ocells & cells:
@@ -123,14 +123,17 @@ class ChainTechniquesMixin:
             d, cells = node
             return f"{d}@" + "+".join(_short(r, c) for r, c in sorted(cells))
 
+        def node_key(node):
+            return (node[0], sorted(node[1]))
+
         # ---- breadth-first search of chains, one start at a time ---------------------
-        for start in sorted(strong, key=lambda n: (n[0], sorted(n[1]))):
+        for start in sorted(strong, key=node_key):
             parent = {(start, False): None}
             layer = [(start, False)]
             for links in range(1, max_links + 1):
                 nxt = []
                 for node, is_on in layer:
-                    neighbours = weak_nodes(node) if is_on else strong.get(node, ())
+                    neighbours = weak_nodes(node) if is_on else sorted(strong.get(node, ()), key=node_key)
                     for nb in neighbours:
                         state = (nb, not is_on)
                         if state not in parent and (is_on is False or nb in strong):
@@ -207,12 +210,12 @@ class ChainTechniquesMixin:
         holders = [{d: [p for p in cells if d in cand[p[0]][p[1]]] for d in digits} for cells, digits in als]
         by_digit = {}
         for i, (_, digits) in enumerate(als):
-            for d in digits:
+            for d in sorted(digits):
                 by_digit.setdefault(d, []).append(i)
 
         ops = 0
         links = {i: [] for i in range(len(als))}
-        for d, members in by_digit.items():
+        for d, members in sorted(by_digit.items()):
             for pos, i in enumerate(members):
                 for j in members[pos + 1:]:
                     ops += 1
@@ -228,7 +231,7 @@ class ChainTechniquesMixin:
 
         def try_chain(chain, digits):
             first, last = chain[0], chain[-1]
-            for z in als[first][1] & als[last][1]:
+            for z in sorted(als[first][1] & als[last][1]):
                 if z == digits[0] or z == digits[-1]:
                     continue
                 zs = holders[first][z] + holders[last][z]
@@ -296,7 +299,7 @@ class ChainTechniquesMixin:
             # Generic rule (covers Type 2): anything that sees every extra is false
             victims = []
             for r, c in unsolved:
-                for d in cand[r][c]:
+                for d in sorted(cand[r][c]):
                     if (r, c, d) in extra_set:
                         continue
                     if all(((r, c) == (xr, xc) and d != xd) or
@@ -320,7 +323,7 @@ class ChainTechniquesMixin:
                     others = [p for p in unit if p not in extra_cells and cand[p[0]][p[1]]]
                     pool = [p for p in others if cand[p[0]][p[1]] <= digits]
                     for subset in combinations(pool, size):
-                        removed = self._clear([(r, c, d) for r, c in others if (r, c) not in subset for d in digits])
+                        removed = self._clear([(r, c, d) for r, c in others if (r, c) not in subset for d in sorted(digits)])
                         if removed:
                             self.log_steps.append(
                                 f"BUG Type 3: extras [{shown}] pair with {', '.join(_short(*p) for p in subset)}. "
@@ -334,7 +337,7 @@ class ChainTechniquesMixin:
                     for y in sorted(pattern[extra_cells[0]] & pattern[extra_cells[1]]):
                         spots = [p for p in unit if y in cand[p[0]][p[1]]]
                         if sorted(spots) == extra_cells:
-                            items = [(p[0], p[1], d) for p in extra_cells for d in pattern[p] - {y}]
+                            items = [(p[0], p[1], d) for p in extra_cells for d in sorted(pattern[p] - {y})]
                             removed = self._clear(items)
                             if removed:
                                 self.log_steps.append(
@@ -420,7 +423,7 @@ class ChainTechniquesMixin:
 
                 # Type 1: a single roof cannot keep a or b
                 if len(roofs) == 1:
-                    removed = self._clear([(roofs[0][0], roofs[0][1], d) for d in ab])
+                    removed = self._clear([(roofs[0][0], roofs[0][1], d) for d in sorted(ab)])
                     if removed:
                         self.log_steps.append(f"{name}, Type 1): {cells} on {sorted(ab)}. Cleared: {', '.join(removed)}")
                         return True
@@ -448,7 +451,7 @@ class ChainTechniquesMixin:
                         others = [p for p in unit if p not in roofs and cand[p[0]][p[1]]]
                         pool3 = [p for p in others if cand[p[0]][p[1]] <= union]
                         for subset in combinations(pool3, size):
-                            removed = self._clear([(r, c, d) for r, c in others if (r, c) not in subset for d in union])
+                            removed = self._clear([(r, c, d) for r, c in others if (r, c) not in subset for d in sorted(union)])
                             if removed:
                                 self.log_steps.append(
                                     f"{name}, Type 3): {cells} on {sorted(ab)}, roof extras {sorted(union)} pair with "

@@ -44,6 +44,7 @@ generator.py ──► main.py ──────────► minimal_puzzles
 | `main.py` | Quick multi-core generation, difficulty by clue count only → `minimal_puzzles.json` |
 | `process_puzzles.py` | Grades `minimal_puzzles.json` → `human_solved_puzzles.json` (adds `diabolical` for unsolved) |
 | `grading.py` | `grade_steps()`: the technique-to-tier table that decides easy / medium / hard / expert |
+| `trace_dump.py` | Records the solver's step-by-step output as test fixtures for the JavaScript port (see below) |
 | `pipeline.py` | **Main production script.** Generate, grade and filter in parallel → `puzzles_database.json` |
 | `run.cmd` | Launcher: checks/creates the venv, then runs `pipeline.py` |
 | `make_sql.py` | Converts `puzzles_database.json` → `seed_puzzles.sql` |
@@ -109,6 +110,20 @@ pnpm wrangler d1 execute <DB_NAME> --file=seed_puzzles.sql --remote
 ```
 
 The table is `puzzles(id, difficulty, clues, puzzle, solution, solution_steps)`, where `solution_steps` is a JSON string. Without `--append`, the script starts with `DROP TABLE IF EXISTS puzzles`, so it **replaces** any existing table. The file is about 13 MB. If D1 rejects it, split it into smaller batches.
+
+## The JavaScript solver
+
+The `../sk3_sudoku` app has its own TypeScript port of this solver (`src/lib/solver`) that powers
+its "Next solve step" button and the rating of imported puzzles. The Python solver is now used for
+generating and grading puzzles only (the app no longer reads the stored `solution_steps`). The two
+are kept identical on purpose: the JavaScript tests replay fixtures produced by `trace_dump.py` and
+require the same technique, eliminations and wording at every step. So when you change a technique
+here, regenerate the fixtures and run `pnpm test` in `sk3_sudoku`; change it there too if the test
+fails.
+
+To make that comparison exact, the solver must not depend on Python `set` iteration order (which is
+not always ascending for small integers). Wherever a set of digits or nodes is iterated, it is
+wrapped in `sorted()`. Keep doing that in new techniques.
 
 ## Testing
 

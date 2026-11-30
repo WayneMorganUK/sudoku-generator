@@ -697,7 +697,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
             return False
 
         for r, c in bival_cells:
-            cand = list(self.candidates[r][c])
+            cand = sorted(self.candidates[r][c])
             for start_d, target_d in [(cand[0], cand[1]), (cand[1], cand[0])]:
                 if dfs((r, c), (r, c), start_d, target_d, {(r, c)}, [(r, c)]):
                     return True
@@ -792,7 +792,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
             shared_digits = als1['candidates'] & als2['candidates']
             if not shared_digits: continue
             
-            for x in shared_digits:
+            for x in sorted(shared_digits):
                 cells_x1 = [p for p in als1['cells'] if x in self.candidates[p[0]][p[1]]]
                 cells_x2 = [p for p in als2['cells'] if x in self.candidates[p[0]][p[1]]]
                 
@@ -800,7 +800,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                 if not connected: continue
                 
                 other_digits = (als1['candidates'] & als2['candidates']) - {x}
-                for z in other_digits:
+                for z in sorted(other_digits):
                     cells_z1 = [p for p in als1['cells'] if z in self.candidates[p[0]][p[1]]]
                     cells_z2 = [p for p in als2['cells'] if z in self.candidates[p[0]][p[1]]]
                     

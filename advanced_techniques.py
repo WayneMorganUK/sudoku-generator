@@ -87,7 +87,7 @@ class AdvancedTechniquesMixin:
                                 others = [p for p in unit if p not in roofs and cand[p[0]][p[1]]]
                                 pool = [p for p in others if cand[p[0]][p[1]] <= extras]
                                 for subset in combinations(pool, size):
-                                    items = [(r, c, d) for r, c in others if (r, c) not in subset for d in extras]
+                                    items = [(r, c, d) for r, c in others if (r, c) not in subset for d in sorted(extras)]
                                     removed = self._clear(items)
                                     if removed:
                                         self.log_steps.append(
@@ -235,10 +235,10 @@ class AdvancedTechniquesMixin:
                                 items = []
                                 for r, c in line:
                                     if (r, c) not in box_set and (r, c) not in a_cells:
-                                        items += [(r, c, d) for d in union - digits_b]
+                                        items += [(r, c, d) for d in sorted(union - digits_b)]
                                 for r, c in box_cells:
                                     if (r, c) not in line_set and (r, c) not in b_cells:
-                                        items += [(r, c, d) for d in union - digits_a]
+                                        items += [(r, c, d) for d in sorted(union - digits_a)]
                                 removed = self._clear(items)
                                 if removed:
                                     extra = ", ".join(_short(*p) for p in list(a_cells) + list(b_cells)) or "no extra cells"

@@ -363,12 +363,12 @@ class ExtraTechniquesMixin:
                 nxt = []
                 for node, is_on in layer:
                     if is_on:  # leave a true node through a weak link
-                        for nb in weak(node):
+                        for nb in sorted(weak(node)):
                             if nb in strong and (nb, False) not in parent:
                                 parent[(nb, False)] = (node, True)
                                 nxt.append((nb, False))
                     else:      # leave a false node through a strong link
-                        for nb in strong.get(node, ()):
+                        for nb in sorted(strong.get(node, ())):
                             if (nb, True) not in parent:
                                 parent[(nb, True)] = (node, False)
                                 nxt.append((nb, True))

@@ -14,16 +14,17 @@ Usage:
     python trace_dump.py puzzles_100.json traces.json --easy 4 --medium 4 --hard 6 --expert 10
 
 The input is a list of puzzles in the pipeline.py JSON format. Output goes to the given path,
-typically sk3_sudoku/src/lib/solver/__fixtures__/traces.json.
+typically sk3_sudoku/src/lib/solver/__fixtures__/traces.json.gz (a .gz extension compresses).
 
 Snapshot mode (--snapshots PATH) additionally writes mid-solve states together with what every
 technique in PORTED_TECHNIQUES returns when run on that state on its own. This exercises each
 technique far more widely than a single solve path does:
 
     python trace_dump.py puzzles_100.json traces.json --easy 4 --medium 4 --hard 6 --expert 10 \
-        --snapshots snapshots.json --snap-every 6
+        --snapshots snapshots.json.gz --snap-every 3
 """
 import argparse
+import gzip
 import json
 import sys
 
@@ -36,8 +37,16 @@ PORTED_TECHNIQUES = [
     "find_jellyfish", "find_squirmbag", "find_xy_wing", "find_xyz_wing", "find_w_wing",
     "find_skyscraper", "find_two_string_kite", "find_empty_rectangle", "find_chute_remote_pair",
     "find_rectangle_elimination", "find_unique_rectangle_type1", "find_bug_plus_one",
-    "find_simple_colouring",
+    "find_simple_colouring", "find_xy_chain", "find_3d_medusa", "find_unique_rectangle_variants",
+    "find_hidden_rectangle", "find_avoidable_rectangle", "find_extended_unique_rectangle",
+    "find_bug_variants", "find_als_xz", "find_aic", "find_finned_x_wing", "find_finned_fish",
+    "find_sue_de_coq", "find_grouped_aic", "find_als_chain",
 ]
+
+# Chain searches are slow on positions with many candidates, so they are only run (and only
+# expected to match) on states with at most this many candidates in total.
+HEAVY_TECHNIQUES = {"find_aic", "find_grouped_aic", "find_als_chain"}
+HEAVY_MAX_CANDIDATES = 110
 
 
 def same_box(r1, c1, r2, c2):
@@ -144,11 +153,16 @@ def snapshot_cases(item, every):
     cases = []
     for state in states:
         expect = {}
+        skipped = []
+        total_candidates = sum(bin(m).count("1") for m in state["cands"])
         for name in PORTED_TECHNIQUES:
+            if name in HEAVY_TECHNIQUES and total_candidates > HEAVY_MAX_CANDIDATES:
+                skipped.append(name)
+                continue
             record = run_technique(state, name)
             if record:
                 expect[name] = record
-        cases.append({"puzzle": item["id"], **state, "expect": expect})
+        cases.append({"puzzle": item["id"], **state, "expect": expect, "skipped": skipped})
     return cases
 
 
@@ -165,6 +179,13 @@ def trace_puzzle(item):
         "solved": solved,
         "steps": solver.log_steps.records,
     }
+
+
+def write_json(path, data):
+    """Write compact JSON; paths ending in .gz are gzip-compressed."""
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "wt", encoding="utf-8") as f:
+        json.dump(data, f, separators=(",", ":"))
 
 
 def main():
@@ -186,8 +207,7 @@ def main():
     traces = [trace_puzzle(p) for p in chosen]
     for t in traces:
         print(f"{t['id']} {t['difficulty']:<7} steps={len(t['steps']):>3} solved={t['solved']}")
-    with open(args.output, "w", encoding="utf-8") as f:
-        json.dump(traces, f, separators=(",", ":"))
+    write_json(args.output, traces)
     print(f"wrote {len(traces)} traces to {args.output}")
 
     if args.snapshots:
@@ -196,8 +216,7 @@ def main():
         for case in cases:
             for name in case["expect"]:
                 fired[name] = fired.get(name, 0) + 1
-        with open(args.snapshots, "w", encoding="utf-8") as f:
-            json.dump(cases, f, separators=(",", ":"))
+        write_json(args.snapshots, cases)
         print(f"wrote {len(cases)} snapshot states to {args.snapshots}")
         for name in PORTED_TECHNIQUES:
             print(f"  {name:<30} fired on {fired.get(name, 0)} states")
