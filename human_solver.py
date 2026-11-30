@@ -203,7 +203,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
             # Check sizes N=2 (Pairs), N=3 (Triples), N=4 (Quads)
             for size in [2, 3, 4]:
                 if len(all_candidates) < size: continue
-                for combo in combinations(all_candidates, size):
+                for combo in combinations(sorted(all_candidates), size):
                     matching_cells = [(r, c) for r, c in cells if self.candidates[r][c].intersection(combo)]
                     
                     if len(matching_cells) == size:
@@ -251,7 +251,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                     if eliminated_cells:
                         combo_refs = [self.get_cell_ref(r, c) for r, c in combo]
                         # E.g., "Naked Quad: Locked [1, 2, 4, 5] at [A1 (1,1), A2 (1,2)...], pruned from: A5 (1,5), A9 (1,9)"
-                        self.log_steps.append(f"Naked Quad: Locked {list(union_candidates)} at [{', '.join(combo_refs)}], pruned from: {', '.join(eliminated_cells)}")
+                        self.log_steps.append(f"Naked Quad: Locked {sorted(union_candidates)} at [{', '.join(combo_refs)}], pruned from: {', '.join(eliminated_cells)}")
                         return True
             return False
 
@@ -330,7 +330,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
         
         for pivot in bivalue_cells:
             pr, pc = pivot
-            p_candidates = list(self.candidates[pr][pc])
+            p_candidates = sorted(self.candidates[pr][pc])
             x, y = p_candidates[0], p_candidates[1]
             
             # Find candidate wing cells that see the pivot
@@ -535,7 +535,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
                             self.candidates[ec_r][ec_c].remove(num)
                             eliminated = True
                     if eliminated:
-                        self.log_steps.append(f"Unique Rectangle (Type 1): Cleaned {list(shared_candidates)} from {self.get_cell_ref(ec_r, ec_c)}")
+                        self.log_steps.append(f"Unique Rectangle (Type 1): Cleaned {sorted(shared_candidates)} from {self.get_cell_ref(ec_r, ec_c)}")
                         return True
         return False
 
@@ -556,7 +556,7 @@ class AdvancedHumanSolver(ExtraTechniquesMixin, AdvancedTechniquesMixin, ChainTe
             
         tr, tc = tri_cells[0]
         # Count candidate frequencies in the row of the tri-value cell
-        for num in self.candidates[tr][tc]:
+        for num in sorted(self.candidates[tr][tc]):
             row_count = sum(1 for c in range(9) if num in self.candidates[tr][c])
             # In a clean BUG state, cells have a frequency count of 2. 
             # The single valid value will present a frequency count of 3.
